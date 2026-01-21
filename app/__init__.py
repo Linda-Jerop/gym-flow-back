@@ -3,6 +3,7 @@ from flask_sqlalchemy import SQLAlchemy
 from flask_jwt_extended import JWTManager
 from flask_cors import CORS
 from flasgger import Swagger
+import os
 
 from app.config import config
 
@@ -19,15 +20,15 @@ def create_app(config_name='default'):
     db.init_app(app)
     jwt.init_app(app)
     
-    # Configure CORS more explicitly
+    # Configure CORS - allow from environment or use defaults
+    cors_origins = os.getenv('CORS_ORIGINS', 'http://localhost:5173,http://localhost:3000,http://127.0.0.1:5173').split(',')
+    cors_origins = [origin.strip() for origin in cors_origins]
+    
     CORS(app, 
-         origins=["http://localhost:5173", "http://localhost:3000", "http://127.0.0.1:5173"],
+         origins=cors_origins,
          supports_credentials=True,
          allow_headers=["Content-Type", "Authorization"],
          methods=["GET", "POST", "PUT", "DELETE", "OPTIONS"])
-    
-    # Alternative simpler CORS config
-    # CORS(app, resources={r"/api/*": {"origins": "*"}})
 
     # Swagger configuration
     swagger_config = {

@@ -1,29 +1,23 @@
-# Deployment Guide: Railway & Netlify
+# Deployment Guide: Render & Netlify
 
 ## Table of Contents
-1. [Backend Deployment (Railway)](#backend-deployment-railway)
+1. [Backend Deployment (Render)](#backend-deployment-render)
 2. [Frontend Deployment (Netlify)](#frontend-deployment-netlify)
 3. [Environment Variables](#environment-variables)
 4. [Troubleshooting](#troubleshooting)
 
 ---
 
-## Backend Deployment (Railway)
+## Backend Deployment (Render)
 
 ### Prerequisites
-- Railway account ([railway.app](https://railway.app))
+- Render account ([render.com](https://render.com))
 - GitHub repository with your code
-- PostgreSQL database instance
+- PostgreSQL database (Render will provision this)
 
 ### Step 1: Prepare Your Backend
 
-1. **Update requirements.txt** - Add Gunicorn for production:
-```bash
-pip install gunicorn
-pip freeze > requirements.txt
-```
-
-Current requirements should include:
+1. **Verify requirements.txt** - Should include Gunicorn:
 ```
 flask
 flask-cors
@@ -37,79 +31,66 @@ psycopg2-binary
 gunicorn
 ```
 
-2. **Create Procfile** (already created):
+2. **Procfile already configured**:
 ```
 web: gunicorn --workers 4 --bind 0.0.0.0:$PORT --timeout 120 run:app
 ```
 
-3. **Update Dockerfile** - Already configured for Railway
+3. **Dockerfile ready** for production deployment
 
-### Step 2: Deploy to Railway
+### Step 2: Deploy to Render
 
-#### Option A: Using Railway CLI
-```bash
-# Install Railway CLI
-npm i -g @railway/cli
+1. Go to [render.com/dashboard](https://dashboard.render.com)
+2. Click **"New +"** → **"Web Service"**
+3. Connect your GitHub account and select `gym-flow-back` repository
+4. Configure the web service:
+   - **Name**: `gym-flow-api`
+   - **Runtime**: `Python`
+   - **Build Command**: `pip install -r requirements.txt && python init_db.py`
+   - **Start Command**: `gunicorn --workers 4 --bind 0.0.0.0:$PORT --timeout 120 run:app`
+   - **Plan**: Choose your plan (free tier available)
 
-# Login to Railway
-railway login
+### Step 3: Add PostgreSQL Database
 
-# Initialize project in your project directory
-railway init
+1. In Render Dashboard, click **"New +"** → **"PostgreSQL"**
+2. Configure database:
+   - **Name**: `gym-flow-db`
+   - **Database**: `gym_flow_prod`
+   - **User**: `postgres`
+   - **Plan**: Free (or paid)
+3. Render will provide `SQLALCHEMY_DATABASE_URI` automatically
 
-# Link to GitHub repo (if prompted)
-railway link
+### Step 4: Configure Environment Variables on Render
 
-# Deploy
-railway up
-```
+In Render Dashboard → Your Web Service → **Environment**:
 
-#### Option B: Using Railway Dashboard
-1. Go to [railway.app](https://railway.app/dashboard)
-2. Click **"New Project"** → **"Deploy from GitHub repo"**
-3. Select your repository (`gym-flow-back`)
-4. Railway will automatically detect `Dockerfile`
-5. Configure environment variables (see below)
-6. Click **"Deploy"**
-
-### Step 3: Configure Environment Variables on Railway
-
-In Railway Dashboard:
-1. Go to your project
-2. Click on the **"api"** service
-3. Go to **"Variables"** tab
-4. Add the following variables:
-
-| Variable | Value | Notes |
+| Variable | Value | Scope |
 |----------|-------|-------|
-| `FLASK_ENV` | `production` | |
-| `FLASK_APP` | `run.py` | |
-| `PORT` | `5000` | Railway will inject this automatically |
-| `DATABASE_URL` | `postgresql://user:pass@host:port/dbname` | From Railway PostgreSQL plugin |
-| `JWT_SECRET` | `your-secure-secret-key` | Generate a strong key |
-| `SECRET_KEY` | `your-secret-key` | For Flask session management |
-| `CORS_ORIGINS` | `https://your-frontend.netlify.app` | Your Netlify domain |
+| `FLASK_ENV` | `production` | All |
+| `FLASK_APP` | `run.py` | All |
+| `PYTHONUNBUFFERED` | `1` | All |
+| `JWT_SECRET` | `<generate-secure-key>` | All |
+| `SECRET_KEY` | `<generate-secure-key>` | All |
+| `CORS_ORIGINS` | `https://your-frontend.netlify.app` | All |
+| `SQLALCHEMY_DATABASE_URI` | Auto-linked from PostgreSQL | All |
 
-### Step 4: Add PostgreSQL Database
-
-1. In Railway Dashboard, click **"+ New"**
-2. Select **"Database"** → **"PostgreSQL"**
-3. Railway will automatically link the `DATABASE_URL` variable
-4. Initialize your database by triggering a deploy:
-   ```bash
-   railway run python init_db.py
-   ```
+**To generate secure keys**:
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(32))"
+```
 
 ### Step 5: Deploy
-```bash
-# Push to GitHub to trigger auto-deploy
-git push origin main
 
-# Or manually deploy via CLI
-railway up
+1. Push your code to GitHub:
+```bash
+git add .
+git commit -m "Setup Render deployment configuration"
+git push origin main
 ```
 
-Your backend will be available at: `https://your-project-name.up.railway.app`
+2. Render will automatically deploy when you push to GitHub
+
+Your backend will be available at: `https://gym-flow-api.onrender.com` (or your chosen name)
 
 ---
 
@@ -185,12 +166,12 @@ Your frontend will be available at: `https://your-site-name.netlify.app`
 
 ## Environment Variables Summary
 
-### Railway Backend Variables
+### Render Backend Variables
 ```env
 FLASK_ENV=production
 FLASK_APP=run.py
-PORT=5000
-DATABASE_URL=postgresql://user:pass@host/db
+PYTHONUNBUFFERED=1
+SQLALCHEMY_DATABASE_URI=postgresql://user:pass@host/db
 JWT_SECRET=<generate-secure-key>
 SECRET_KEY=<generate-secure-key>
 CORS_ORIGINS=https://your-frontend.netlify.app
@@ -205,23 +186,25 @@ REACT_APP_API_URL=https://your-railway-app.up.railway.app
 
 ## Troubleshooting
 
-### Railway Deployment Issues
+### Render Deployment Issues
 
 **500 Internal Server Error**
-- Check logs: `railway logs`
-- Verify `DATABASE_URL` is set correctly
-- Ensure `init_db.py` ran successfully
-- Check CORS_ORIGINS configuration
+- Check logs in Render Dashboard → Logs tab
+- Verify `SQLALCHEMY_DATABASE_URI` is set correctly
+- Ensure `init_db.py` ran successfully (check build logs)
+- Check `CORS_ORIGINS` configuration
 
 **Database Connection Failed**
-- Verify PostgreSQL plugin is connected
-- Run: `railway run python init_db.py`
-- Check `DB_HOST`, `DB_PORT`, `DB_NAME` match
+- Verify PostgreSQL database is linked and running
+- Check connection string format: `postgresql://user:pass@host:port/db`
+- In Render, PostgreSQL is automatically created when adding a database
+- View logs: Render Dashboard → PostgreSQL → Logs
 
 **Application Won't Start**
-- Check Python version compatibility
+- Check Python version compatibility (3.11+)
 - Verify all dependencies in `requirements.txt`
-- Ensure `run.py` exists and is executable
+- Check build logs for pip install errors
+- Ensure `run.py` and `init_db.py` exist
 
 ### Netlify Deployment Issues
 
@@ -242,10 +225,11 @@ REACT_APP_API_URL=https://your-railway-app.up.railway.app
 
 ---
 
-## Monitoring & Updates
-
-### Railway
-- View logs: Dashboard → Service → Logs
+## Moender
+- View logs: Dashboard → Service → Logs tab
+- Monitor metrics: Dashboard → Service → Metrics tab
+- Auto-redeploy: Push to GitHub (if auto-deploy is enabled)
+- Manual redeploy: Dashboard → Manual Deploy → Latest commit
 - Monitor metrics: Dashboard → Service → Metrics
 - Redeploy: Push to GitHub or use `railway up`
 

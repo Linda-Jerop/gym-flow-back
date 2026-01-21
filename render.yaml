@@ -3,29 +3,23 @@ services:
     name: gym-flow-api
     runtime: python
     plan: free
-    buildCommand: |
-      cd gym-flow-back
-      pip install -r requirements.txt
-      python init_db.py
-    startCommand: cd gym-flow-back && python run.py
+    buildCommand: pip install -r requirements.txt && python init_db.py
+    startCommand: gunicorn --workers 4 --bind 0.0.0.0:$PORT --timeout 120 run:app
     envVars:
       - key: FLASK_ENV
         value: production
       - key: FLASK_APP
         value: run.py
-      - key: DATABASE_URL
+      - key: PYTHONUNBUFFERED
+        value: '1'
+      - key: SQLALCHEMY_DATABASE_URI
         scope: all
       - key: JWT_SECRET
         scope: all
+      - key: SECRET_KEY
+        scope: all
       - key: CORS_ORIGINS
-        value: https://kenshar.github.io/gym-flow-front
-      - key: DB_HOST
-        value: localhost
-      - key: DB_PORT
-        value: '5432'
-      - key: DB_NAME
-        value: gym_flow_prod
-      - key: DB_USER
-        value: $DB_USER
-      - key: DB_PASSWORD
-        value: $DB_PASSWORD
+        value: https://your-frontend-domain.netlify.app
+databases:
+  - name: postgres-db
+    plan: free
